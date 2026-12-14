@@ -149,7 +149,10 @@ nav .btn{min-height:40px;padding:0 18px;font-size:14px}
 form.pay{display:grid;gap:10px;margin-top:18px}
 form.pay input[type=email]{min-height:54px;padding:0 18px;border:1px solid var(--line);border-radius:99px;font:inherit;background:var(--bg)}
 form.pay .btn{margin-top:0}
-form.pay .btn[disabled]{opacity:.6;cursor:wait}
+form.pay .btn[disabled]{cursor:wait}
+form.pay .btn.busy::after{content:"";width:16px;height:16px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){form.pay .btn.busy::after{animation-duration:2s}}
 .hp{position:absolute;left:-9999px}
 .msg{margin-top:12px;font-size:14px}
 .notice{background:var(--ink);color:#fff;padding:12px 20px;text-align:center;font-size:14px}
@@ -189,7 +192,9 @@ nav .links{display:none}
 @media(max-width:640px){
 .cards,.qs{grid-template-columns:minmax(0,1fr)}
 .qc:nth-child(even),.qc:nth-child(even):hover{transform:none}
-nav .btn{display:none}
+nav .wrap{gap:12px;min-height:60px}
+nav .logo{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+nav .btn{min-height:38px;padding:0 14px;flex-shrink:0}
 .hero .cta{gap:14px}
 .hero .cta .btn{width:100%;justify-content:center;min-height:54px}
 .hero .cta .link{margin-inline:auto;order:2}
@@ -204,7 +209,7 @@ nav .btn{display:none}
 <div class="wrap">
 <a class="logo" href="#top">Продажи через Threads</a>
 <div class="links"><a href="#how">Как работает</a><a href="#inside">Что внутри</a><a href="#price">Цена</a><a href="#faq">Вопросы</a></div>
-<a class="btn buy" href="#price" data-place="nav">Получить комплект</a>
+<a class="btn buy" href="#price" data-place="nav">Получить</a>
 </div>
 </nav>
 
@@ -307,6 +312,7 @@ var form=document.querySelector('form.pay');
 if(form){form.addEventListener('submit',function(ev){
   ev.preventDefault();
   var btn=form.querySelector('button'),msg=form.parentNode.querySelector('.msg');
+  function idle(){btn.disabled=false;btn.classList.remove('busy');btn.removeAttribute('aria-busy')}
   function failed(text){
     msg.textContent=text+' ';
     if(PAY_FALLBACK){
@@ -315,17 +321,21 @@ if(form){form.addEventListener('submit',function(ev){
       a.href=u.toString();a.textContent='Открыть оплату';a.target='_self';
       a.addEventListener('click',function(){goal('pay_fallback')});msg.appendChild(a);
     }
-    btn.disabled=false;
+    idle();
   }
   var tags={};utm.forEach(function(p){tags[p[0]]=p[1]});
-  btn.disabled=true;msg.textContent='Создаём оплату…';goal('buy_click',{place:'form'});
+  btn.disabled=true;btn.classList.add('busy');btn.setAttribute('aria-busy','true');msg.textContent='';
+  goal('buy_click',{place:'form'});
   fetch(PAY_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({email:form.email.value,utm:tags,website:form.website.value})})
   .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
   .then(function(x){if(x.ok&&x.d.paymentUrl){goal('pay_redirect');location.href=x.d.paymentUrl}
     else{failed(x.d.error||'Не получилось, попробуйте ещё раз')}})
   .catch(function(){failed('Нет связи с оплатой, попробуйте ещё раз')});
-})}
+})
+// Back from the payment window: the browser may restore the page as it was left, with the button still busy.
+window.addEventListener('pageshow',function(){var b=form.querySelector('button');
+  b.disabled=false;b.classList.remove('busy');b.removeAttribute('aria-busy')})}
 var back=new URLSearchParams(location.search).get('paid'),note=document.getElementById('paid');
 if(back==='1'){note.textContent='Оплата прошла. Инструкция — в письме на вашу почту.';note.hidden=false;goal('paid')}
 if(back==='0'){note.textContent='Оплата не прошла. Можно попробовать ещё раз ниже.';note.hidden=false}
