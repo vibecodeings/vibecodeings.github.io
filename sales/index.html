@@ -238,10 +238,10 @@ nav .btn{display:none}
 <div class="inside"><div class="cards">
 <div class="card"><small>01</small><h3>14 модулей для вас и нейросети</h3><p>от создания и подготовки продукта до приёма платежей за 1 вечер</p></div>
 <div class="card"><small>02</small><h3>Разбор вашего материала</h3><p>что из него может стать продуктом и как это называют покупатели</p></div>
-<div class="card"><small>03</small><h3>Профиль в Threads и страница продукта</h3><p>видно, какое био и какая страница работали</p></div>
-<div class="card"><small>04</small><h3>Четыре пути к оплате</h3><p>от ссылки сразу на оплату до оплаты прямо на странице; у каждого сказано, что он показывает в цифрах</p></div>
+<div class="card"><small>03</small><h3>Профиль в Threads и страница продукта</h3><p>описание профиля, закреп, продающий лендинг продукта</p></div>
+<div class="card"><small>04</small><h3>Приём платежей</h3><p>оплата на сайте и автоматическая выдача продукта покупателю</p></div>
 <div class="card"><small>05</small><h3>Автопостер</h3><p>посты выходят по расписанию, статистика собирается сама</p></div>
-<div class="card"><small>06</small><h3>Аналитика за неделю и корректировка контент-плана</h3><p>цифры по каждому шагу без ручного сбора</p></div>
+<div class="card"><small>06</small><h3>Аналитика по неделям</h3><p>цифры по каждому шагу без ручного сбора и корректировка контент-плана</p></div>
 </div></div>
 </div>
 </section>
@@ -249,14 +249,7 @@ nav .btn{display:none}
 <section id="fit">
 <div class="wrap two">
 <div><div class="eye">Кому</div><h2>Подойдёт, если</h2><ul><li>У вас есть продукт или идея продукта и аккаунт Threads, а покупок нет или они случайные.</li><li>Вы уже пользуетесь Claude Code или Codex — или готовы начать.</li></ul></div>
-<div><div class="eye">Кому нет</div><h2>Не подойдёт, если</h2><ul><li>Нужна гарантия продаж: комплект показывает, где путь рвётся, но покупателей не обещает.</li><li>Хочется совсем не заглядывать в аккаунт: пачку постов вы утверждаете сами, а цифры недели обсуждаете с нейросетью.</li><li>Нет компьютера: с телефона комплект не работает.</li></ul></div>
-</div>
-</section>
-
-<section id="trust">
-<div class="wrap split">
-<div><div class="eye">Основания</div><h2>Почему этому можно доверять</h2></div>
-<div class="body"><p>Этот же комплект продаётся тем же способом: новый аккаунт Threads с нуля, без подписчиков. Ход и цифры по неделям — в постах этого аккаунта.</p></div>
+<div><div class="eye">Кому нет</div><h2>Не подойдёт, если</h2><ul><li>Нет компьютера: с телефона комплект не работает.</li></ul></div>
 </div>
 </section>
 
@@ -294,7 +287,14 @@ nav .btn{display:none}
 // Counter (0 = off), goals and UTM passed on to the payment link. Built by bin/kit.py landing.
 var COUNTER=115054752;
 var PAY_ENDPOINT="https://functions.yandexcloud.net/d4ek0ea5bog5s6bjqibq";
-function goal(name,params){try{if(COUNTER&&window.ym)ym(COUNTER,'reachGoal',name,params)}catch(e){}}
+var PAY_FALLBACK="https://app.lava.top/products/b91657f5-3c7b-4ba7-83b7-677abca16dcb";
+var GOAL_ENDPOINT="https://functions.yandexcloud.net/d4ek0ea5bog5s6bjqibq";
+function goal(name,params){
+  try{if(COUNTER&&window.ym)ym(COUNTER,'reachGoal',name,params)}catch(e){}
+  try{if(GOAL_ENDPOINT){var tags={};(utm||[]).forEach(function(p){tags[p[0]]=p[1]});
+    fetch(GOAL_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},keepalive:true,
+      body:JSON.stringify({goal:name,params:params||{},utm:tags})}).catch(function(){})}}catch(e){}
+}
 if(COUNTER){(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,'script','https://mc.yandex.ru/metrika/tag.js','ym');
   ym(COUNTER,'init',{clickmap:true,trackLinks:true,accurateTrackBounce:true});}
 var utm=[];new URLSearchParams(location.search).forEach(function(v,k){if(k.indexOf('utm_')===0)utm.push([k,v])});
@@ -307,14 +307,24 @@ var form=document.querySelector('form.pay');
 if(form){form.addEventListener('submit',function(ev){
   ev.preventDefault();
   var btn=form.querySelector('button'),msg=form.parentNode.querySelector('.msg');
+  function failed(text){
+    msg.textContent=text+' ';
+    if(PAY_FALLBACK){
+      var a=document.createElement('a'),u=new URL(PAY_FALLBACK);
+      utm.forEach(function(p){u.searchParams.set(p[0],p[1])});
+      a.href=u.toString();a.textContent='Открыть оплату';a.target='_self';
+      a.addEventListener('click',function(){goal('pay_fallback')});msg.appendChild(a);
+    }
+    btn.disabled=false;
+  }
   var tags={};utm.forEach(function(p){tags[p[0]]=p[1]});
   btn.disabled=true;msg.textContent='Создаём оплату…';goal('buy_click',{place:'form'});
   fetch(PAY_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({email:form.email.value,utm:tags,website:form.website.value})})
   .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
   .then(function(x){if(x.ok&&x.d.paymentUrl){goal('pay_redirect');location.href=x.d.paymentUrl}
-    else{msg.textContent=x.d.error||'Не получилось, попробуйте ещё раз';btn.disabled=false}})
-  .catch(function(){msg.textContent='Нет связи с оплатой, попробуйте ещё раз';btn.disabled=false});
+    else{failed(x.d.error||'Не получилось, попробуйте ещё раз')}})
+  .catch(function(){failed('Нет связи с оплатой, попробуйте ещё раз')});
 })}
 var back=new URLSearchParams(location.search).get('paid'),note=document.getElementById('paid');
 if(back==='1'){note.textContent='Оплата прошла. Инструкция — в письме на вашу почту.';note.hidden=false;goal('paid')}
